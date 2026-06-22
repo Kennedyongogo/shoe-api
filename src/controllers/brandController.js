@@ -69,12 +69,18 @@ const createBrand = async (req, res) => {
       logoUrl = convertToRelativePath(req.file.path);
     }
 
+    const parseBool = (val, defaultVal = true) => {
+      if (val === undefined || val === null || val === "") return defaultVal;
+      if (typeof val === "boolean") return val;
+      return val === "true" || val === "1";
+    };
+
     const brand = await Brand.create({
       name,
       slug,
       description,
       logo_url: logoUrl,
-      is_active: is_active !== undefined ? is_active : true,
+      is_active: parseBool(is_active, true),
     });
 
     await logCreate(req.user.id, "brand", brand.id, { name }, req);
@@ -107,6 +113,12 @@ const updateBrand = async (req, res) => {
     const updates = { ...req.body };
     if (updates.name) updates.slug = slugify(updates.name);
     if (req.file) updates.logo_url = convertToRelativePath(req.file.path);
+    if (updates.is_active !== undefined) {
+      updates.is_active =
+        updates.is_active === true ||
+        updates.is_active === "true" ||
+        updates.is_active === "1";
+    }
 
     const oldValues = brand.toJSON();
     await brand.update(updates);
