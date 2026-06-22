@@ -9,7 +9,7 @@ const Brand = require("./brand")(sequelize);
 const Category = require("./category")(sequelize);
 const Product = require("./product")(sequelize);
 const ProductVariant = require("./productVariant")(sequelize);
-const ProductImage = require("./productImage")(sequelize);
+const { migrateLegacyProductImages } = require("../utils/migrateLegacyProductImages");
 
 // Cart & checkout
 const Cart = require("./cart")(sequelize);
@@ -40,7 +40,6 @@ const models = {
   Category,
   Product,
   ProductVariant,
-  ProductImage,
   Cart,
   CartItem,
   Order,
@@ -73,6 +72,7 @@ const initializeModels = async () => {
     // Tables with user FK
     await Address.sync({ force: false, alter: true });
     await Product.sync({ force: false, alter: true });
+    await migrateLegacyProductImages(sequelize);
     await Cart.sync({ force: false, alter: true });
     await Order.sync({ force: false, alter: true });
     await Review.sync({ force: false, alter: true });
@@ -84,7 +84,6 @@ const initializeModels = async () => {
 
     // Product children
     await ProductVariant.sync({ force: false, alter: true });
-    await ProductImage.sync({ force: false, alter: true });
 
     // Cart & order children
     await CartItem.sync({ force: false, alter: true });
@@ -157,13 +156,6 @@ const setupAssociations = () => {
       onDelete: "CASCADE",
     });
     models.ProductVariant.belongsTo(models.Product, { foreignKey: "product_id", as: "product" });
-
-    models.Product.hasMany(models.ProductImage, {
-      foreignKey: "product_id",
-      as: "images",
-      onDelete: "CASCADE",
-    });
-    models.ProductImage.belongsTo(models.Product, { foreignKey: "product_id", as: "product" });
 
     models.Product.hasMany(models.Review, {
       foreignKey: "product_id",

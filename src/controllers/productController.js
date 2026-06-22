@@ -1,13 +1,13 @@
-const {
-  Product,
-  ProductVariant,
-  ProductImage,
-  Brand,
-  Category,
-} = require("../models");
+const { Product, ProductVariant, Brand, Category } = require("../models");
 const { Op } = require("sequelize");
-const { convertToRelativePath } = require("../utils/filePath");
 const { logCreate, logUpdate, logDelete } = require("../utils/auditLogger");
+const {
+  parseImagesJson,
+  buildProductImages,
+  normalizeProductImages,
+  filterImagesByColor,
+} = require("../utils/productImages");
+const { syncProductVariants, buildVariantData } = require("../utils/variantHelpers");
 
 const slugify = (text) =>
   text
@@ -16,16 +16,26 @@ const slugify = (text) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
 
+const parseBool = (val, defaultVal = false) => {
+  if (val === undefined || val === null || val === "") return defaultVal;
+  if (typeof val === "boolean") return val;
+  return val === "true" || val === "1";
+};
+
 const productIncludes = [
   { model: Brand, as: "brand", attributes: ["id", "name", "slug", "logo_url"] },
-  { model: Category, as: "category", attributes: ["id", "name", "slug"] },
+  {
+    model: Category,
+    as: "category",
+    attributes: ["id", "name", "slug", "parent_id"],
+    include: [{ model: Category, as: "parent", attributes: ["id", "name"] }],
+  },
   { model: ProductVariant, as: "variants" },
-  { model: ProductImage, as: "images", order: [["sort_order", "ASC"]] },
 ];
 
 const buildProductFilters = (query) => {
   const where = {};
-  const { search, brand_id, category_id, gender, is_featured, is_active } = query;
+  const { search, brand_id, category_id, is_featured, is_active } = query;
 
   if (search) {
     where[Op.or] = [
@@ -35,11 +45,25 @@ const buildProductFilters = (query) => {
   }
   if (brand_id) where.brand_id = brand_id;
   if (category_id) where.category_id = category_id;
-  if (gender) where.gender = gender;
   if (is_featured !== undefined) where.is_featured = is_featured === "true";
   if (is_active !== undefined) where.is_active = is_active === "true";
 
   return where;
+};
+
+const resolveProductImages = (body, files) => {
+  const metaList = parseImagesJson(body.images_meta);
+  if (files?.length || body.existing_images !== undefined) {
+    return buildProductImages({
+      existingImages: body.existing_images,
+      files,
+      metaList,
+    });
+  }
+  if (body.images !== undefined) {
+    return normalizeProductImages(parseImagesJson(body.images));
+  }
+  return null;
 };
 
 const getPublicProducts = async (req, res) => {
@@ -91,7 +115,13 @@ const getPublicProductBySlug = async (req, res) => {
       });
     }
 
-    res.status(200).json({ success: true, data: product });
+    const { color } = req.query;
+    const data = product.toJSON();
+    if (color) {
+      data.display_images = filterImagesByColor(data.images, color);
+    }
+
+    res.status(200).json({ success: true, data });
   } catch (error) {
     console.error("Get product by slug error:", error);
     res.status(500).json({
@@ -169,21 +199,21 @@ const createProduct = async (req, res) => {
       brand_id,
       category_id,
       base_price,
-      gender,
       material,
       closure_type,
       is_featured,
       is_active,
       variants,
-      images,
     } = req.body;
 
-    if (!name || !base_price) {
+    if (!name || base_price === undefined || base_price === "") {
       return res.status(400).json({
         success: false,
         message: "Product name and base_price are required",
       });
     }
+
+    const images = resolveProductImages(req.body, req.files) || [];
 
     const product = await Product.create({
       name,
@@ -192,51 +222,16 @@ const createProduct = async (req, res) => {
       brand_id: brand_id || null,
       category_id: category_id || null,
       base_price,
-      gender,
       material,
       closure_type,
-      is_featured: is_featured || false,
-      is_active: is_active !== undefined ? is_active : true,
+      images,
+      is_featured: parseBool(is_featured, false),
+      is_active: parseBool(is_active, true),
       created_by: req.user.id,
     });
 
     if (variants) {
-      const parsedVariants = typeof variants === "string" ? JSON.parse(variants) : variants;
-      if (Array.isArray(parsedVariants)) {
-        await Promise.all(
-          parsedVariants.map((v) =>
-            ProductVariant.create({ ...v, product_id: product.id })
-          )
-        );
-      }
-    }
-
-    if (req.files?.length) {
-      await Promise.all(
-        req.files.map((file, index) =>
-          ProductImage.create({
-            product_id: product.id,
-            url: convertToRelativePath(file.path),
-            sort_order: index,
-            is_primary: index === 0,
-          })
-        )
-      );
-    } else if (images) {
-      const parsedImages = typeof images === "string" ? JSON.parse(images) : images;
-      if (Array.isArray(parsedImages)) {
-        await Promise.all(
-          parsedImages.map((img, index) =>
-            ProductImage.create({
-              product_id: product.id,
-              url: img.url,
-              alt_text: img.alt_text,
-              sort_order: img.sort_order ?? index,
-              is_primary: img.is_primary ?? index === 0,
-            })
-          )
-        );
-      }
+      await syncProductVariants(ProductVariant, Brand, product, variants);
     }
 
     await logCreate(req.user.id, "product", product.id, { name }, req);
@@ -272,12 +267,28 @@ const updateProduct = async (req, res) => {
 
     const updates = { ...req.body };
     delete updates.variants;
-    delete updates.images;
+    delete updates.images_meta;
+    delete updates.existing_images;
 
     if (updates.name) updates.slug = slugify(updates.name);
+    if (updates.is_featured !== undefined) updates.is_featured = parseBool(updates.is_featured, false);
+    if (updates.is_active !== undefined) updates.is_active = parseBool(updates.is_active, true);
+
+    const resolvedImages = resolveProductImages(req.body, req.files);
+    if (resolvedImages !== null) {
+      updates.images = resolvedImages;
+    } else {
+      delete updates.images;
+    }
+
+    const variantsPayload = req.body.variants;
 
     const oldValues = product.toJSON();
     await product.update(updates);
+
+    if (variantsPayload !== undefined) {
+      await syncProductVariants(ProductVariant, Brand, product, variantsPayload);
+    }
     await logUpdate(req.user.id, "product", product.id, oldValues, updates, req);
 
     const fullProduct = await Product.findByPk(product.id, {
@@ -339,23 +350,23 @@ const addVariant = async (req, res) => {
     const { sku, size, color, color_hex, price, stock_quantity, barcode, is_active } =
       req.body;
 
-    if (!sku || !size || !color) {
+    if (!size || !color) {
       return res.status(400).json({
         success: false,
-        message: "sku, size, and color are required",
+        message: "size and color are required",
       });
     }
 
+    const brand = product.brand_id ? await Brand.findByPk(product.brand_id) : null;
+    const variantData = await buildVariantData(ProductVariant, {
+      product,
+      brand,
+      payload: { sku, size, color, color_hex, price, stock_quantity, barcode, is_active },
+    });
+
     const variant = await ProductVariant.create({
+      ...variantData,
       product_id: product.id,
-      sku,
-      size,
-      color,
-      color_hex,
-      price,
-      stock_quantity: stock_quantity ?? 0,
-      barcode,
-      is_active: is_active !== undefined ? is_active : true,
     });
 
     await logCreate(req.user.id, "product_variant", variant.id, { sku }, req);
@@ -377,6 +388,14 @@ const addVariant = async (req, res) => {
 
 const updateVariant = async (req, res) => {
   try {
+    const product = await Product.findByPk(req.params.id);
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found",
+      });
+    }
+
     const variant = await ProductVariant.findOne({
       where: { id: req.params.variantId, product_id: req.params.id },
     });
@@ -389,8 +408,14 @@ const updateVariant = async (req, res) => {
     }
 
     const oldValues = variant.toJSON();
-    await variant.update(req.body);
-    await logUpdate(req.user.id, "product_variant", variant.id, oldValues, req.body, req);
+    const brand = product.brand_id ? await Brand.findByPk(product.brand_id) : null;
+    const variantData = await buildVariantData(ProductVariant, {
+      product,
+      brand,
+      payload: { ...req.body, id: variant.id, sku: req.body.sku || variant.sku },
+    });
+    await variant.update(variantData);
+    await logUpdate(req.user.id, "product_variant", variant.id, oldValues, variantData, req);
 
     res.status(200).json({
       success: true,
@@ -437,78 +462,6 @@ const deleteVariant = async (req, res) => {
   }
 };
 
-const addProductImages = async (req, res) => {
-  try {
-    const product = await Product.findByPk(req.params.id);
-    if (!product) {
-      return res.status(404).json({
-        success: false,
-        message: "Product not found",
-      });
-    }
-
-    if (!req.files?.length) {
-      return res.status(400).json({
-        success: false,
-        message: "No images uploaded",
-      });
-    }
-
-    const images = await Promise.all(
-      req.files.map((file, index) =>
-        ProductImage.create({
-          product_id: product.id,
-          url: convertToRelativePath(file.path),
-          sort_order: index,
-          is_primary: false,
-        })
-      )
-    );
-
-    res.status(201).json({
-      success: true,
-      message: "Images added successfully",
-      data: images,
-    });
-  } catch (error) {
-    console.error("Add product images error:", error);
-    res.status(500).json({
-      success: false,
-      message: "Error adding images",
-      error: error.message,
-    });
-  }
-};
-
-const deleteProductImage = async (req, res) => {
-  try {
-    const image = await ProductImage.findOne({
-      where: { id: req.params.imageId, product_id: req.params.id },
-    });
-
-    if (!image) {
-      return res.status(404).json({
-        success: false,
-        message: "Image not found",
-      });
-    }
-
-    await image.destroy();
-
-    res.status(200).json({
-      success: true,
-      message: "Image deleted successfully",
-    });
-  } catch (error) {
-    console.error("Delete product image error:", error);
-    res.status(500).json({
-      success: false,
-      message: "Error deleting image",
-      error: error.message,
-    });
-  }
-};
-
 module.exports = {
   getPublicProducts,
   getPublicProductBySlug,
@@ -520,6 +473,4 @@ module.exports = {
   addVariant,
   updateVariant,
   deleteVariant,
-  addProductImages,
-  deleteProductImage,
 };

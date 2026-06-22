@@ -25,7 +25,6 @@ module.exports = (sequelize) => {
       slug: {
         type: DataTypes.STRING,
         allowNull: false,
-        unique: true,
       },
       description: {
         type: DataTypes.TEXT,
@@ -48,9 +47,9 @@ module.exports = (sequelize) => {
       tableName: "categories",
       timestamps: true,
       indexes: [
-        { fields: ["slug"], unique: true },
         { fields: ["parent_id"] },
         { fields: ["is_active"] },
+        { fields: ["slug"] },
       ],
     }
   );

@@ -1,4 +1,4 @@
-const { Cart, CartItem, ProductVariant, Product, ProductImage } = require("../models");
+const { Cart, CartItem, ProductVariant, Product } = require("../models");
 
 const variantInclude = {
   model: ProductVariant,
@@ -7,16 +7,7 @@ const variantInclude = {
     {
       model: Product,
       as: "product",
-      attributes: ["id", "name", "slug", "base_price"],
-      include: [
-        {
-          model: ProductImage,
-          as: "images",
-          where: { is_primary: true },
-          required: false,
-          limit: 1,
-        },
-      ],
+      attributes: ["id", "name", "slug", "base_price", "images"],
     },
   ],
 };

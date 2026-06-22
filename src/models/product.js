@@ -53,10 +53,6 @@ module.exports = (sequelize) => {
         type: DataTypes.DECIMAL(10, 2),
         allowNull: false,
       },
-      gender: {
-        type: DataTypes.ENUM("men", "women", "unisex", "kids"),
-        allowNull: true,
-      },
       material: {
         type: DataTypes.STRING,
         allowNull: true,
@@ -65,6 +61,12 @@ module.exports = (sequelize) => {
         type: DataTypes.STRING,
         allowNull: true,
         comment: "e.g. lace, slip-on, velcro",
+      },
+      images: {
+        type: DataTypes.JSONB,
+        allowNull: false,
+        defaultValue: [],
+        comment: "Array of { url, alt_text, color, sort_order, is_primary }",
       },
       is_featured: {
         type: DataTypes.BOOLEAN,
@@ -82,7 +84,6 @@ module.exports = (sequelize) => {
         { fields: ["slug"], unique: true },
         { fields: ["brand_id"] },
         { fields: ["category_id"] },
-        { fields: ["gender"] },
         { fields: ["is_active"] },
         { fields: ["is_featured"] },
       ],

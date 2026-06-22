@@ -1,19 +1,10 @@
-const { Wishlist, Product, ProductImage, Brand } = require("../models");
+const { Wishlist, Product, Brand } = require("../models");
 
 const wishlistIncludes = [
   {
     model: Product,
     as: "product",
-    include: [
-      { model: Brand, as: "brand", attributes: ["id", "name"] },
-      {
-        model: ProductImage,
-        as: "images",
-        where: { is_primary: true },
-        required: false,
-        limit: 1,
-      },
-    ],
+    include: [{ model: Brand, as: "brand", attributes: ["id", "name"] }],
   },
 ];
 
