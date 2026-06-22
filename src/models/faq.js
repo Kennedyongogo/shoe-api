@@ -9,77 +9,43 @@ module.exports = (sequelize) => {
         primaryKey: true,
         defaultValue: DataTypes.UUIDV4,
       },
-      question: {
-        type: DataTypes.STRING,
-        allowNull: false,
-        validate: {
-          notEmpty: true,
-          len: [5, 500],
-        },
-        comment: "The FAQ question text",
-      },
-      answer: {
-        type: DataTypes.TEXT,
-        allowNull: false,
-        validate: {
-          notEmpty: true,
-        },
-        comment: "The FAQ answer text",
-      },
-      category: {
-        type: DataTypes.STRING,
-        allowNull: true,
-        comment: "Optional category for grouping FAQs (e.g., 'Pricing', 'Services', 'General')",
-      },
-      displayOrder: {
-        type: DataTypes.INTEGER,
-        allowNull: false,
-        defaultValue: 0,
-        comment: "Controls ordering of FAQs (lower numbers appear first)",
-      },
-      status: {
-        type: DataTypes.ENUM("active", "inactive"),
-        allowNull: false,
-        defaultValue: "active",
-        comment: "Whether the FAQ is active and visible",
-      },
-      views: {
-        type: DataTypes.INTEGER,
-        allowNull: false,
-        defaultValue: 0,
-        comment: "Number of times this FAQ has been viewed/expanded",
-      },
-      // Audit fields
       created_by: {
         type: DataTypes.UUID,
         allowNull: true,
         references: {
-          model: "admin_users",
+          model: "users",
           key: "id",
         },
+        onDelete: "SET NULL",
       },
-      updated_by: {
-        type: DataTypes.UUID,
-        allowNull: true,
-        references: {
-          model: "admin_users",
-          key: "id",
-        },
-      },
-      isDeleted: {
-        type: DataTypes.BOOLEAN,
+      question: {
+        type: DataTypes.STRING,
         allowNull: false,
-        defaultValue: false,
+      },
+      answer: {
+        type: DataTypes.TEXT,
+        allowNull: false,
+      },
+      category: {
+        type: DataTypes.STRING,
+        allowNull: true,
+        comment: "e.g. shipping, returns, sizing",
+      },
+      sort_order: {
+        type: DataTypes.INTEGER,
+        defaultValue: 0,
+      },
+      is_active: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: true,
       },
     },
     {
       tableName: "faqs",
       timestamps: true,
-      paranoid: true,
       indexes: [
-        { fields: ["status"] },
         { fields: ["category"] },
-        { fields: ["displayOrder"] },
+        { fields: ["is_active"] },
       ],
     }
   );

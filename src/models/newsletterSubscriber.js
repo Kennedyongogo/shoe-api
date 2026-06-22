@@ -16,28 +16,15 @@ module.exports = (sequelize) => {
         validate: {
           isEmail: true,
         },
-        comment: "Subscriber email address",
       },
       status: {
         type: DataTypes.ENUM("subscribed", "unsubscribed"),
         allowNull: false,
         defaultValue: "subscribed",
-        comment: "Subscription status",
       },
       source: {
         type: DataTypes.STRING,
         allowNull: true,
-        comment: "Where they subscribed (e.g. blog, footer)",
-      },
-      ipAddress: {
-        type: DataTypes.STRING,
-        allowNull: true,
-        comment: "IP address at subscription time",
-      },
-      userAgent: {
-        type: DataTypes.TEXT,
-        allowNull: true,
-        comment: "User agent at subscription time",
       },
     },
     {
@@ -46,7 +33,6 @@ module.exports = (sequelize) => {
       indexes: [
         { fields: ["email"], unique: true },
         { fields: ["status"] },
-        { fields: ["createdAt"] },
       ],
     }
   );

@@ -1,62 +1,16 @@
 const jwt = require("jsonwebtoken");
-const { AdminUser, MarketplaceUser } = require("../models");
+const { User } = require("../models");
 const config = require("../config/config");
 
-// Authenticate admin users
-exports.authenticateAdmin = async (req, res, next) => {
-  const authHeader = req.header("Authorization");
-  const token = authHeader && authHeader.split(" ")[1]; // Bearer TOKEN
+const ADMIN_ROLES = ["super-admin", "admin"];
 
-  if (!token) {
-    return res.status(401).json({
-      success: false,
-      message: "Access denied, no token provided",
-    });
-  }
-
-  try {
-    // Verify the token
-    const decoded = jwt.verify(token, config.jwtSecret);
-
-    if (decoded.type !== "admin") {
-      return res.status(403).json({
-        success: false,
-        message: "Access denied, admin privileges required",
-      });
-    }
-
-    const admin = await AdminUser.findByPk(decoded.id, {
-      attributes: { exclude: ["password"] },
-    });
-
-    if (!admin || !admin.isActive) {
-      return res.status(403).json({
-        success: false,
-        message: "Access denied, invalid or inactive admin",
-      });
-    }
-
-    // Attach user info to request
-    req.userId = admin.id;
-    req.user = admin;
-    req.userType = "admin";
-    req.adminRole = admin.role;
-
-    next();
-  } catch (error) {
-    console.error("Admin auth error:", error);
-    res.status(400).json({
-      success: false,
-      message: "Invalid token",
-    });
-  }
+const attachUser = async (decoded) => {
+  return User.findByPk(decoded.id, {
+    attributes: { exclude: ["password"] },
+  });
 };
 
-// Alias for authenticateAdmin (for backward compatibility)
-exports.authenticateToken = exports.authenticateAdmin;
-
-// Authenticate marketplace users (public portal login)
-exports.authenticateMarketplace = async (req, res, next) => {
+exports.authenticateToken = async (req, res, next) => {
   const authHeader = req.header("Authorization");
   const token = authHeader && authHeader.split(" ")[1];
 
@@ -69,73 +23,30 @@ exports.authenticateMarketplace = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, config.jwtSecret);
+    const user = await attachUser(decoded);
 
-    if (decoded.type !== "marketplace") {
+    if (!user || !user.is_active) {
       return res.status(403).json({
         success: false,
-        message: "Access denied, invalid token type",
-      });
-    }
-
-    const user = await MarketplaceUser.findByPk(decoded.id, {
-      attributes: { exclude: ["password"] },
-    });
-
-    if (!user) {
-      return res.status(403).json({
-        success: false,
-        message: "Access denied, user not found",
+        message: "Access denied, invalid or inactive account",
       });
     }
 
     req.userId = user.id;
     req.user = user;
-    req.userType = "marketplace";
+    req.userRole = user.role;
 
     next();
   } catch (error) {
-    console.error("Marketplace auth error:", error);
-    res.status(400).json({
+    console.error("Auth error:", error);
+    res.status(401).json({
       success: false,
       message: "Invalid or expired token",
     });
   }
 };
 
-// Optional authentication (for public endpoints that might need user info)
 exports.optionalAuth = async (req, res, next) => {
-  const authHeader = req.header("Authorization");
-  const token = authHeader && authHeader.split(" ")[1];
-
-  if (!token) {
-    return next(); // Continue without authentication
-  }
-
-  try {
-    const decoded = jwt.verify(token, config.jwtSecret);
-
-    if (decoded.type === "admin") {
-      const admin = await AdminUser.findByPk(decoded.id, {
-        attributes: { exclude: ["password"] },
-      });
-
-      if (admin && admin.isActive) {
-        req.userId = admin.id;
-        req.user = admin;
-        req.userType = "admin";
-        req.adminRole = admin.role;
-      }
-    }
-
-    next();
-  } catch (error) {
-    // If token is invalid, continue without authentication
-    next();
-  }
-};
-
-// Optional marketplace auth: set req.userId when valid marketplace token present (no 401 if missing)
-exports.optionalAuthenticateMarketplace = async (req, res, next) => {
   const authHeader = req.header("Authorization");
   const token = authHeader && authHeader.split(" ")[1];
 
@@ -145,23 +56,22 @@ exports.optionalAuthenticateMarketplace = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, config.jwtSecret);
-    if (decoded.type !== "marketplace") return next();
+    const user = await attachUser(decoded);
 
-    const user = await MarketplaceUser.findByPk(decoded.id, { attributes: ["id"] });
-    if (user) {
+    if (user && user.is_active) {
       req.userId = user.id;
       req.user = user;
-      req.userType = "marketplace";
+      req.userRole = user.role;
     }
-    next();
   } catch (error) {
-    next();
+    // Continue without authentication
   }
+
+  next();
 };
 
-// Check if admin has super-admin role
 exports.requireSuperAdmin = (req, res, next) => {
-  if (req.userType !== "admin" || req.adminRole !== "super-admin") {
+  if (req.userRole !== "super-admin") {
     return res.status(403).json({
       success: false,
       message: "Access denied, super-admin privileges required",
@@ -170,12 +80,8 @@ exports.requireSuperAdmin = (req, res, next) => {
   next();
 };
 
-// Check if admin has admin role (admin or super-admin)
 exports.requireAdmin = (req, res, next) => {
-  if (
-    req.userType !== "admin" ||
-    (req.adminRole !== "admin" && req.adminRole !== "super-admin")
-  ) {
+  if (!ADMIN_ROLES.includes(req.userRole)) {
     return res.status(403).json({
       success: false,
       message: "Access denied, admin privileges required",
@@ -184,30 +90,19 @@ exports.requireAdmin = (req, res, next) => {
   next();
 };
 
-// Check if admin has any role except regular user
-exports.requireAdminOrHigher = (req, res, next) => {
-  if (req.userType !== "admin") {
+exports.requireCustomer = (req, res, next) => {
+  if (req.userRole !== "customer") {
     return res.status(403).json({
       success: false,
-      message: "Access denied, admin access required",
+      message: "Access denied, customer account required",
     });
   }
-  
-  if (req.adminRole === "regular user") {
-    return res.status(403).json({
-      success: false,
-      message: "Access denied, elevated privileges required",
-    });
-  }
-  
   next();
 };
 
-// Verify admin can only access their own resources (unless super-admin)
-exports.verifyAdminOwnership = (userIdParam = "id") => {
+exports.verifyOwnership = (userIdParam = "userId") => {
   return (req, res, next) => {
-    // Super admins can access all resources
-    if (req.adminRole === "super-admin") {
+    if (ADMIN_ROLES.includes(req.userRole)) {
       return next();
     }
 
@@ -216,54 +111,19 @@ exports.verifyAdminOwnership = (userIdParam = "id") => {
       req.body[userIdParam] ||
       req.query[userIdParam];
 
-    // If no resource user ID specified, allow (creation cases)
-    if (!resourceUserId) {
+    if (!resourceUserId || resourceUserId === req.userId) {
       return next();
     }
 
-    // Check if accessing own resource
-    if (resourceUserId !== req.userId) {
-      return res.status(403).json({
-        success: false,
-        message: "Access denied, you can only access your own resources",
-      });
-    }
-
-    next();
+    return res.status(403).json({
+      success: false,
+      message: "Access denied, you can only access your own resources",
+    });
   };
 };
 
-// Rate limiting helper (can be enhanced with redis)
-const requestCounts = new Map();
-
-exports.rateLimit = (maxRequests = 100, windowMs = 60000) => {
-  return (req, res, next) => {
-    const key = req.userId || req.ip;
-    const now = Date.now();
-    
-    if (!requestCounts.has(key)) {
-      requestCounts.set(key, { count: 1, resetTime: now + windowMs });
-      return next();
-    }
-
-    const userData = requestCounts.get(key);
-    
-    if (now > userData.resetTime) {
-      userData.count = 1;
-      userData.resetTime = now + windowMs;
-      return next();
-    }
-
-    if (userData.count >= maxRequests) {
-      return res.status(429).json({
-        success: false,
-        message: "Too many requests, please try again later",
-      });
-    }
-
-    userData.count++;
-    next();
-  };
-};
+// Backward-compatible aliases
+exports.authenticateAdmin = exports.authenticateToken;
+exports.requireAdminOrHigher = exports.requireAdmin;
 
 module.exports = exports;

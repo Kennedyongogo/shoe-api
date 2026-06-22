@@ -1,115 +1,96 @@
 const { sequelize } = require("../config/database");
 
-// Import all models
-const AdminUser = require("./adminUser")(sequelize);
-const Document = require("./document")(sequelize);
-const AuditTrail = require("./auditTrail")(sequelize);
+// User & auth
+const User = require("./user")(sequelize);
+const Address = require("./address")(sequelize);
+
+// Catalog
+const Brand = require("./brand")(sequelize);
+const Category = require("./category")(sequelize);
+const Product = require("./product")(sequelize);
+const ProductVariant = require("./productVariant")(sequelize);
+const ProductImage = require("./productImage")(sequelize);
+
+// Cart & checkout
+const Cart = require("./cart")(sequelize);
+const CartItem = require("./cartItem")(sequelize);
+const Order = require("./order")(sequelize);
+const OrderItem = require("./orderItem")(sequelize);
+const Payment = require("./payment")(sequelize);
+const Shipment = require("./shipment")(sequelize);
+const Coupon = require("./coupon")(sequelize);
+
+// Engagement
 const Review = require("./review")(sequelize);
+const Wishlist = require("./wishlist")(sequelize);
+const NewsletterSubscriber = require("./newsletterSubscriber")(sequelize);
+
+// Content
 const Blog = require("./blog")(sequelize);
-const Member = require("./member")(sequelize);
-const Service = require("./service")(sequelize);
-const Project = require("./project")(sequelize);
 const FAQ = require("./faq")(sequelize);
 const Contact = require("./contact")(sequelize);
-const QuoteRequest = require("./quoteRequest")(sequelize);
-const Consultation = require("./consultation")(sequelize);
-const ServiceRequest = require("./serviceRequest")(sequelize);
-const JobOpportunity = require("./jobOpportunity")(sequelize);
-const NewsletterSubscriber = require("./newsletterSubscriber")(sequelize);
-const InterestGallery = require("./interestGallery")(sequelize);
-const MarketplaceUser = require("./marketplaceUser")(sequelize);
-const MarketplaceUserProfile = require("./marketplaceUserProfile")(sequelize);
 
-// Dynamic Form Models
-const Form = require("./form")(sequelize);
-const FormField = require("./formField")(sequelize);
-const FieldOption = require("./fieldOption")(sequelize);
-const FormSubmission = require("./formSubmission")(sequelize);
-
-// Training Opportunities Models
-const TrainingEvent = require("./trainingEvent")(sequelize);
-const Grant = require("./grant")(sequelize);
-const Partner = require("./partner")(sequelize);
-const TrainingRegistration = require("./trainingRegistration")(sequelize);
-const GrantApplication = require("./grantApplication")(sequelize);
-const FeedFormulationRequest = require("./feedFormulationRequest")(sequelize);
-const MarketplaceListing = require("./marketplaceListing")(sequelize);
+// System
+const AuditTrail = require("./auditTrail")(sequelize);
 
 const models = {
-  AdminUser,
-  Document,
-  AuditTrail,
+  User,
+  Address,
+  Brand,
+  Category,
+  Product,
+  ProductVariant,
+  ProductImage,
+  Cart,
+  CartItem,
+  Order,
+  OrderItem,
+  Payment,
+  Shipment,
+  Coupon,
   Review,
+  Wishlist,
+  NewsletterSubscriber,
   Blog,
-  Member,
-  Service,
-  Project,
   FAQ,
   Contact,
-  QuoteRequest,
-  Consultation,
-  ServiceRequest,
-  JobOpportunity,
-  NewsletterSubscriber,
-  InterestGallery,
-  MarketplaceUser,
-  MarketplaceUserProfile,
-  // Dynamic Form Models
-  Form,
-  FormField,
-  FieldOption,
-  FormSubmission,
-  // Training Opportunities Models
-  TrainingEvent,
-  Grant,
-  Partner,
-  TrainingRegistration,
-  GrantApplication,
-  FeedFormulationRequest,
-  MarketplaceListing,
+  AuditTrail,
 };
 
-// Initialize models in correct order (parent tables first)
 const initializeModels = async () => {
   try {
     console.log("🔄 Creating/updating tables...");
 
-    // Use alter: false to prevent schema conflicts in production
     console.log("📋 Syncing tables...");
 
-    await AdminUser.sync({ force: false, alter: false });
-    await Document.sync({ force: false, alter: false });
-    await AuditTrail.sync({ force: false, alter: false }); // Allow schema changes for enum updates
-    await Review.sync({ force: false, alter: false });
-    await Blog.sync({ force: false, alter: false });
-    await Member.sync({ force: false, alter: false });
-    await Service.sync({ force: false, alter: false });
-    await Project.sync({ force: false, alter: false });
-    await FAQ.sync({ force: false, alter: false });
-    await Contact.sync({ force: false, alter: false });
-    await QuoteRequest.sync({ force: false, alter: false });
-    await Consultation.sync({ force: false, alter: false });
-    await ServiceRequest.sync({ force: false, alter: false });
-    await JobOpportunity.sync({ force: false, alter: false });
-    await NewsletterSubscriber.sync({ force: false, alter: false });
-    await InterestGallery.sync({ force: false, alter: false });
-    await MarketplaceUser.sync({ force: false, alter: false });
-    await MarketplaceUserProfile.sync({ force: false, alter: false });
+    // Parent tables first
+    await User.sync({ force: false, alter: true });
+    await Brand.sync({ force: false, alter: true });
+    await Category.sync({ force: false, alter: true });
+    await Coupon.sync({ force: false, alter: true });
+    await NewsletterSubscriber.sync({ force: false, alter: true });
 
-    // Dynamic Form Models
-    await Form.sync({ force: false, alter: false });
-    await FormField.sync({ force: false, alter: false }); // Allow schema changes for conditional logic
-    await FieldOption.sync({ force: false, alter: false });
-    await FormSubmission.sync({ force: false, alter: false });
+    // Tables with user FK
+    await Address.sync({ force: false, alter: true });
+    await Product.sync({ force: false, alter: true });
+    await Cart.sync({ force: false, alter: true });
+    await Order.sync({ force: false, alter: true });
+    await Review.sync({ force: false, alter: true });
+    await Wishlist.sync({ force: false, alter: true });
+    await Blog.sync({ force: false, alter: true });
+    await FAQ.sync({ force: false, alter: true });
+    await Contact.sync({ force: false, alter: true });
+    await AuditTrail.sync({ force: false, alter: true });
 
-    // Training Opportunities Models (parent tables first)
-    await TrainingEvent.sync({ force: false, alter: false });
-    await Grant.sync({ force: false, alter: false });
-    await Partner.sync({ force: false, alter: false });
-    await TrainingRegistration.sync({ force: false, alter: false });
-    await GrantApplication.sync({ force: false, alter: false });
-    await FeedFormulationRequest.sync({ force: false, alter: false });
-    await MarketplaceListing.sync({ force: false, alter: false });
+    // Product children
+    await ProductVariant.sync({ force: false, alter: true });
+    await ProductImage.sync({ force: false, alter: true });
+
+    // Cart & order children
+    await CartItem.sync({ force: false, alter: true });
+    await OrderItem.sync({ force: false, alter: true });
+    await Payment.sync({ force: false, alter: true });
+    await Shipment.sync({ force: false, alter: true });
 
     console.log("✅ All models synced successfully");
   } catch (error) {
@@ -127,352 +108,104 @@ const initializeModels = async () => {
 
 const setupAssociations = () => {
   try {
-    // AdminUser → Document (1:Many for uploaded_by)
-    models.AdminUser.hasMany(models.Document, {
-      foreignKey: "uploaded_by",
-      as: "uploadedDocuments",
-    });
-    models.Document.belongsTo(models.AdminUser, {
-      foreignKey: "uploaded_by",
-      as: "uploader",
-    });
+    // User associations
+    models.User.hasMany(models.Address, { foreignKey: "user_id", as: "addresses" });
+    models.Address.belongsTo(models.User, { foreignKey: "user_id", as: "user" });
 
-    // AdminUser → AuditTrail (1:Many)
-    models.AdminUser.hasMany(models.AuditTrail, {
-      foreignKey: "user_id",
-      as: "auditLogs",
-    });
-    models.AuditTrail.belongsTo(models.AdminUser, {
-      foreignKey: "user_id",
-      as: "user",
-    });
+    models.User.hasMany(models.Cart, { foreignKey: "user_id", as: "carts" });
+    models.Cart.belongsTo(models.User, { foreignKey: "user_id", as: "user" });
 
-    // AdminUser → Blog (1:Many)
-    models.AdminUser.hasMany(models.Blog, {
-      foreignKey: "created_by",
-      as: "createdBlogs",
-    });
-    models.Blog.belongsTo(models.AdminUser, {
-      foreignKey: "created_by",
-      as: "creator",
-    });
+    models.User.hasMany(models.Order, { foreignKey: "user_id", as: "orders" });
+    models.Order.belongsTo(models.User, { foreignKey: "user_id", as: "user" });
 
-    // AdminUser → Service (1:Many)
-    models.AdminUser.hasMany(models.Service, {
-      foreignKey: "created_by",
-      as: "createdServices",
-    });
-    models.Service.belongsTo(models.AdminUser, {
-      foreignKey: "created_by",
-      as: "creator",
-    });
+    models.User.hasMany(models.Review, { foreignKey: "user_id", as: "reviews" });
+    models.Review.belongsTo(models.User, { foreignKey: "user_id", as: "user" });
 
-    models.AdminUser.hasMany(models.Service, {
-      foreignKey: "updated_by",
-      as: "updatedServices",
-    });
-    models.Service.belongsTo(models.AdminUser, {
-      foreignKey: "updated_by",
-      as: "updater",
-    });
+    models.User.hasMany(models.Wishlist, { foreignKey: "user_id", as: "wishlist" });
+    models.Wishlist.belongsTo(models.User, { foreignKey: "user_id", as: "user" });
 
-    // AdminUser → Project (1:Many)
-    models.AdminUser.hasMany(models.Project, {
-      foreignKey: "created_by",
-      as: "createdProjects",
-    });
-    models.Project.belongsTo(models.AdminUser, {
-      foreignKey: "created_by",
-      as: "creator",
-    });
+    models.User.hasMany(models.Blog, { foreignKey: "created_by", as: "blogs" });
+    models.Blog.belongsTo(models.User, { foreignKey: "created_by", as: "author" });
 
-    models.AdminUser.hasMany(models.Project, {
-      foreignKey: "updated_by",
-      as: "updatedProjects",
-    });
-    models.Project.belongsTo(models.AdminUser, {
-      foreignKey: "updated_by",
-      as: "updater",
-    });
+    models.User.hasMany(models.FAQ, { foreignKey: "created_by", as: "faqs" });
+    models.FAQ.belongsTo(models.User, { foreignKey: "created_by", as: "creator" });
 
-    // AdminUser → FAQ (1:Many)
-    models.AdminUser.hasMany(models.FAQ, {
-      foreignKey: "created_by",
-      as: "createdFAQs",
-    });
-    models.FAQ.belongsTo(models.AdminUser, {
-      foreignKey: "created_by",
-      as: "creator",
-    });
+    models.User.hasMany(models.Contact, { foreignKey: "reviewed_by", as: "reviewedContacts" });
+    models.Contact.belongsTo(models.User, { foreignKey: "reviewed_by", as: "reviewer" });
 
-    models.AdminUser.hasMany(models.FAQ, {
-      foreignKey: "updated_by",
-      as: "updatedFAQs",
-    });
-    models.FAQ.belongsTo(models.AdminUser, {
-      foreignKey: "updated_by",
-      as: "updater",
-    });
+    models.User.hasMany(models.AuditTrail, { foreignKey: "user_id", as: "auditLogs" });
+    models.AuditTrail.belongsTo(models.User, { foreignKey: "user_id", as: "user" });
 
-    // AdminUser → Contact (1:Many)
-    models.AdminUser.hasMany(models.Contact, {
-      foreignKey: "reviewedBy",
-      as: "reviewedContacts",
-    });
-    models.Contact.belongsTo(models.AdminUser, {
-      foreignKey: "reviewedBy",
-      as: "reviewer",
-    });
+    models.User.hasMany(models.Product, { foreignKey: "created_by", as: "createdProducts" });
+    models.Product.belongsTo(models.User, { foreignKey: "created_by", as: "creator" });
 
-    // AdminUser → QuoteRequest (1:Many)
-    models.AdminUser.hasMany(models.QuoteRequest, {
-      foreignKey: "reviewedBy",
-      as: "reviewedQuoteRequests",
-    });
-    models.QuoteRequest.belongsTo(models.AdminUser, {
-      foreignKey: "reviewedBy",
-      as: "reviewer",
-    });
+    // Category self-reference
+    models.Category.hasMany(models.Category, { foreignKey: "parent_id", as: "children" });
+    models.Category.belongsTo(models.Category, { foreignKey: "parent_id", as: "parent" });
 
-    // AdminUser → Consultation (1:Many)
-    models.AdminUser.hasMany(models.Consultation, {
-      foreignKey: "reviewedBy",
-      as: "reviewedConsultations",
-    });
-    models.Consultation.belongsTo(models.AdminUser, {
-      foreignKey: "reviewedBy",
-      as: "reviewer",
-    });
+    // Brand & Category → Product
+    models.Brand.hasMany(models.Product, { foreignKey: "brand_id", as: "products" });
+    models.Product.belongsTo(models.Brand, { foreignKey: "brand_id", as: "brand" });
 
-    // Service → ServiceRequest (1:Many)
-    models.Service.hasMany(models.ServiceRequest, {
-      foreignKey: "serviceId",
-      as: "serviceRequests",
-    });
-    models.ServiceRequest.belongsTo(models.Service, {
-      foreignKey: "serviceId",
-      as: "service",
-    });
+    models.Category.hasMany(models.Product, { foreignKey: "category_id", as: "products" });
+    models.Product.belongsTo(models.Category, { foreignKey: "category_id", as: "category" });
 
-    // InterestGallery Associations
-    models.AdminUser.hasMany(models.InterestGallery, {
-      foreignKey: "created_by",
-      as: "createdInterestGalleryItems",
-    });
-    models.InterestGallery.belongsTo(models.AdminUser, {
-      foreignKey: "created_by",
-      as: "creator",
-    });
-
-    models.AdminUser.hasMany(models.InterestGallery, {
-      foreignKey: "updated_by",
-      as: "updatedInterestGalleryItems",
-    });
-    models.InterestGallery.belongsTo(models.AdminUser, {
-      foreignKey: "updated_by",
-      as: "updater",
-    });
-
-    // MarketplaceUser → MarketplaceUserProfile (1:1)
-    models.MarketplaceUser.hasOne(models.MarketplaceUserProfile, {
-      foreignKey: "userId",
-      as: "profile",
-    });
-    models.MarketplaceUserProfile.belongsTo(models.MarketplaceUser, {
-      foreignKey: "userId",
-      as: "user",
-    });
-
-    // Dynamic Form Associations
-    // Form → FormField (1:Many)
-    models.Form.hasMany(models.FormField, {
-      foreignKey: "form_id",
-      as: "fields",
+    // Product children
+    models.Product.hasMany(models.ProductVariant, {
+      foreignKey: "product_id",
+      as: "variants",
       onDelete: "CASCADE",
     });
-    models.FormField.belongsTo(models.Form, {
-      foreignKey: "form_id",
-      as: "form",
-    });
+    models.ProductVariant.belongsTo(models.Product, { foreignKey: "product_id", as: "product" });
 
-    // FormField → FieldOption (1:Many)
-    models.FormField.hasMany(models.FieldOption, {
-      foreignKey: "form_field_id",
-      as: "options",
+    models.Product.hasMany(models.ProductImage, {
+      foreignKey: "product_id",
+      as: "images",
       onDelete: "CASCADE",
     });
-    models.FieldOption.belongsTo(models.FormField, {
-      foreignKey: "form_field_id",
-      as: "field",
-    });
+    models.ProductImage.belongsTo(models.Product, { foreignKey: "product_id", as: "product" });
 
-    // Form → FormSubmission (1:Many)
-    models.Form.hasMany(models.FormSubmission, {
-      foreignKey: "form_id",
-      as: "submissions",
+    models.Product.hasMany(models.Review, {
+      foreignKey: "product_id",
+      as: "reviews",
       onDelete: "CASCADE",
     });
-    models.FormSubmission.belongsTo(models.Form, {
-      foreignKey: "form_id",
-      as: "form",
-    });
+    models.Review.belongsTo(models.Product, { foreignKey: "product_id", as: "product" });
 
-    // AdminUser → Form (created_by/updated_by)
-    models.AdminUser.hasMany(models.Form, {
-      foreignKey: "created_by",
-      as: "createdForms",
-    });
-    models.Form.belongsTo(models.AdminUser, {
-      foreignKey: "created_by",
-      as: "creator",
-    });
-
-    models.AdminUser.hasMany(models.Form, {
-      foreignKey: "updated_by",
-      as: "updatedForms",
-    });
-    models.Form.belongsTo(models.AdminUser, {
-      foreignKey: "updated_by",
-      as: "updater",
-    });
-
-    // AdminUser → FormSubmission (reviewed_by)
-    models.AdminUser.hasMany(models.FormSubmission, {
-      foreignKey: "reviewed_by",
-      as: "reviewedSubmissions",
-    });
-    models.FormSubmission.belongsTo(models.AdminUser, {
-      foreignKey: "reviewed_by",
-      as: "reviewer",
-    });
-
-    // Training Opportunities Associations
-    // AdminUser → TrainingEvent, Grant, Partner (created_by/updated_by)
-    models.AdminUser.hasMany(models.TrainingEvent, {
-      foreignKey: "created_by",
-      as: "createdTrainingEvents",
-    });
-    models.TrainingEvent.belongsTo(models.AdminUser, {
-      foreignKey: "created_by",
-      as: "creator",
-    });
-
-    models.AdminUser.hasMany(models.TrainingEvent, {
-      foreignKey: "updated_by",
-      as: "updatedTrainingEvents",
-    });
-    models.TrainingEvent.belongsTo(models.AdminUser, {
-      foreignKey: "updated_by",
-      as: "updater",
-    });
-
-    models.AdminUser.hasMany(models.Grant, {
-      foreignKey: "created_by",
-      as: "createdGrants",
-    });
-    models.Grant.belongsTo(models.AdminUser, {
-      foreignKey: "created_by",
-      as: "creator",
-    });
-
-    models.AdminUser.hasMany(models.Grant, {
-      foreignKey: "updated_by",
-      as: "updatedGrants",
-    });
-    models.Grant.belongsTo(models.AdminUser, {
-      foreignKey: "updated_by",
-      as: "updater",
-    });
-
-    models.AdminUser.hasMany(models.Partner, {
-      foreignKey: "created_by",
-      as: "createdPartners",
-    });
-    models.Partner.belongsTo(models.AdminUser, {
-      foreignKey: "created_by",
-      as: "creator",
-    });
-
-    models.AdminUser.hasMany(models.Partner, {
-      foreignKey: "updated_by",
-      as: "updatedPartners",
-    });
-    models.Partner.belongsTo(models.AdminUser, {
-      foreignKey: "updated_by",
-      as: "updater",
-    });
-
-    // TrainingEvent → TrainingRegistration (1:Many)
-    models.TrainingEvent.hasMany(models.TrainingRegistration, {
-      foreignKey: "training_event_id",
-      as: "registrations",
+    models.Product.hasMany(models.Wishlist, {
+      foreignKey: "product_id",
+      as: "wishlistedBy",
       onDelete: "CASCADE",
     });
-    models.TrainingRegistration.belongsTo(models.TrainingEvent, {
-      foreignKey: "training_event_id",
-      as: "trainingEvent",
-    });
+    models.Wishlist.belongsTo(models.Product, { foreignKey: "product_id", as: "product" });
 
-    // Grant → GrantApplication (1:Many)
-    models.Grant.hasMany(models.GrantApplication, {
-      foreignKey: "grant_id",
-      as: "applications",
+    // Cart
+    models.Cart.hasMany(models.CartItem, {
+      foreignKey: "cart_id",
+      as: "items",
       onDelete: "CASCADE",
     });
-    models.GrantApplication.belongsTo(models.Grant, {
-      foreignKey: "grant_id",
-      as: "grant",
-    });
+    models.CartItem.belongsTo(models.Cart, { foreignKey: "cart_id", as: "cart" });
 
-    // MarketplaceUser → TrainingRegistration (1:Many)
-    models.MarketplaceUser.hasMany(models.TrainingRegistration, {
-      foreignKey: "user_id",
-      as: "trainingRegistrations",
-    });
-    models.TrainingRegistration.belongsTo(models.MarketplaceUser, {
-      foreignKey: "user_id",
-      as: "user",
-    });
+    models.ProductVariant.hasMany(models.CartItem, { foreignKey: "variant_id", as: "cartItems" });
+    models.CartItem.belongsTo(models.ProductVariant, { foreignKey: "variant_id", as: "variant" });
 
-    // MarketplaceUser → GrantApplication (1:Many)
-    models.MarketplaceUser.hasMany(models.GrantApplication, {
-      foreignKey: "user_id",
-      as: "grantApplications",
+    // Order
+    models.Order.hasMany(models.OrderItem, {
+      foreignKey: "order_id",
+      as: "items",
+      onDelete: "CASCADE",
     });
-    models.GrantApplication.belongsTo(models.MarketplaceUser, {
-      foreignKey: "user_id",
-      as: "user",
-    });
+    models.OrderItem.belongsTo(models.Order, { foreignKey: "order_id", as: "order" });
 
-    // MarketplaceUser → FeedFormulationRequest (1:Many, optional)
-    models.MarketplaceUser.hasMany(models.FeedFormulationRequest, {
-      foreignKey: "marketplace_user_id",
-      as: "feedFormulationRequests",
-    });
-    models.FeedFormulationRequest.belongsTo(models.MarketplaceUser, {
-      foreignKey: "marketplace_user_id",
-      as: "user",
-    });
+    models.ProductVariant.hasMany(models.OrderItem, { foreignKey: "variant_id", as: "orderItems" });
+    models.OrderItem.belongsTo(models.ProductVariant, { foreignKey: "variant_id", as: "variant" });
 
-    // MarketplaceUser → MarketplaceListing (1:Many)
-    models.MarketplaceUser.hasMany(models.MarketplaceListing, {
-      foreignKey: "user_id",
-      as: "listings",
-    });
-    models.MarketplaceListing.belongsTo(models.MarketplaceUser, {
-      foreignKey: "user_id",
-      as: "user",
-    });
+    models.Order.hasOne(models.Payment, { foreignKey: "order_id", as: "payment", onDelete: "CASCADE" });
+    models.Payment.belongsTo(models.Order, { foreignKey: "order_id", as: "order" });
 
-    // MarketplaceListing → AdminUser (approved_by, optional)
-    models.MarketplaceListing.belongsTo(models.AdminUser, {
-      foreignKey: "approved_by",
-      as: "approver",
-    });
-    models.AdminUser.hasMany(models.MarketplaceListing, {
-      foreignKey: "approved_by",
-      as: "approvedListings",
-    });
+    models.Order.hasOne(models.Shipment, { foreignKey: "order_id", as: "shipment", onDelete: "CASCADE" });
+    models.Shipment.belongsTo(models.Order, { foreignKey: "order_id", as: "order" });
 
     console.log("✅ All associations set up successfully");
   } catch (error) {

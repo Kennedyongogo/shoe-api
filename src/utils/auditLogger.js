@@ -102,7 +102,7 @@ const logLogin = async (user_id, req, success = true, error_message = null) => {
   return logAudit({
     user_id,
     action: success ? "login" : "login_failed",
-    resource_type: "admin_user",
+    resource_type: "user",
     resource_id: user_id,
     description: success
       ? `User logged in successfully`
@@ -121,7 +121,7 @@ const logLogout = async (user_id, req) => {
   return logAudit({
     user_id,
     action: "logout",
-    resource_type: "admin_user",
+    resource_type: "user",
     resource_id: user_id,
     description: `User logged out`,
     ip_address: getIpAddress(req),

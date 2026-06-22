@@ -13,10 +13,10 @@ module.exports = (sequelize) => {
         type: DataTypes.UUID,
         allowNull: true,
         references: {
-          model: "admin_users",
+          model: "users",
           key: "id",
         },
-        comment: "Admin user who performed the action",
+        onDelete: "SET NULL",
       },
       action: {
         type: DataTypes.ENUM(
@@ -39,25 +39,19 @@ module.exports = (sequelize) => {
       },
       resource_type: {
         type: DataTypes.ENUM(
-          "admin_user",
-          "document",
-          "testimony",
+          "user",
+          "product",
+          "product_variant",
+          "category",
+          "brand",
+          "order",
+          "payment",
+          "coupon",
           "review",
           "blog",
-          "member",
-          "interest_gallery",
-          "project",
-          "service",
-          "service_request",
           "faq",
           "contact",
           "system",
-          "training_event",
-          "grant",
-          "partner",
-          "training_registration",
-          "grant_application",
-          "job_opportunity",
           "other"
         ),
         allowNull: false,
@@ -65,22 +59,18 @@ module.exports = (sequelize) => {
       resource_id: {
         type: DataTypes.UUID,
         allowNull: true,
-        comment: "ID of the resource being affected",
       },
       description: {
         type: DataTypes.TEXT,
         allowNull: false,
-        comment: "Human-readable description of the action",
       },
       old_values: {
         type: DataTypes.JSON,
         allowNull: true,
-        comment: "Previous state before the action",
       },
       new_values: {
         type: DataTypes.JSON,
         allowNull: true,
-        comment: "New state after the action",
       },
       ip_address: {
         type: DataTypes.STRING,
@@ -97,37 +87,23 @@ module.exports = (sequelize) => {
       error_message: {
         type: DataTypes.TEXT,
         allowNull: true,
-        comment: "Error message if action failed",
       },
       metadata: {
         type: DataTypes.JSON,
         allowNull: true,
-        comment: "Additional contextual data",
       },
     },
     {
       tableName: "audit_trails",
       timestamps: true,
-      updatedAt: false, // Audit records should not be updated
+      updatedAt: false,
       indexes: [
-        {
-          fields: ["user_id"],
-        },
-        {
-          fields: ["action"],
-        },
-        {
-          fields: ["resource_type"],
-        },
-        {
-          fields: ["resource_id"],
-        },
-        {
-          fields: ["createdAt"],
-        },
-        {
-          fields: ["status"],
-        },
+        { fields: ["user_id"] },
+        { fields: ["action"] },
+        { fields: ["resource_type"] },
+        { fields: ["resource_id"] },
+        { fields: ["createdAt"] },
+        { fields: ["status"] },
       ],
     }
   );

@@ -1,28 +1,14 @@
 const { NewsletterSubscriber } = require("../models");
 const { Op } = require("sequelize");
-const {
-  logCreate,
-  logUpdate,
-  logDelete,
-  logStatusChange,
-} = require("../utils/auditLogger");
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Subscribe to newsletter (public)
 const subscribe = async (req, res) => {
   try {
     const { email, source } = req.body;
     const trimmedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
 
-    if (!trimmedEmail) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide an email address",
-      });
-    }
-
-    if (!emailRegex.test(trimmedEmail)) {
+    if (!trimmedEmail || !emailRegex.test(trimmedEmail)) {
       return res.status(400).json({
         success: false,
         message: "Please provide a valid email address",
@@ -38,49 +24,29 @@ const subscribe = async (req, res) => {
         return res.status(200).json({
           success: true,
           message: "You're already subscribed to our newsletter.",
-          data: { id: existing.id },
         });
       }
-      await existing.update({
-        status: "subscribed",
-        source: source || existing.source,
-      });
-      if (req.auditLogger) {
-        logStatusChange(req.auditLogger, "NewsletterSubscriber", existing.id, "unsubscribed", "subscribed");
-      }
+      await existing.update({ status: "subscribed", source: source || existing.source });
       return res.status(200).json({
         success: true,
         message: "You've been re-subscribed to our newsletter.",
-        data: { id: existing.id },
+        data: existing,
       });
     }
 
     const subscriber = await NewsletterSubscriber.create({
       email: trimmedEmail,
       status: "subscribed",
-      source: source || "blog",
-      ipAddress: req.ip || req.connection?.remoteAddress,
-      userAgent: req.get("User-Agent") || null,
+      source: source || "website",
     });
-
-    if (req.auditLogger) {
-      logCreate(req.auditLogger, "NewsletterSubscriber", subscriber.id, { email: trimmedEmail });
-    }
 
     res.status(201).json({
       success: true,
-      message: "Thank you for subscribing! You'll receive our latest updates.",
-      data: { id: subscriber.id },
+      message: "Thank you for subscribing!",
+      data: subscriber,
     });
   } catch (error) {
-    console.error("Error subscribing to newsletter:", error);
-    if (error.name === "SequelizeUniqueConstraintError") {
-      return res.status(200).json({
-        success: true,
-        message: "You're already subscribed to our newsletter.",
-        data: {},
-      });
-    }
+    console.error("Newsletter subscribe error:", error);
     res.status(500).json({
       success: false,
       message: "Error subscribing to newsletter",
@@ -89,27 +55,12 @@ const subscribe = async (req, res) => {
   }
 };
 
-// Get all subscribers (admin)
 const getAllSubscribers = async (req, res) => {
   try {
-    const {
-      page = 1,
-      limit = 10,
-      search,
-      status,
-      sortBy = "createdAt",
-      sortOrder = "DESC",
-    } = req.query;
-
+    const { page = 1, limit = 10, search, status } = req.query;
     const where = {};
-
-    if (search) {
-      where.email = { [Op.like]: `%${search}%` };
-    }
-
-    if (status) {
-      where.status = status;
-    }
+    if (search) where.email = { [Op.iLike]: `%${search}%` };
+    if (status) where.status = status;
 
     const offset = (parseInt(page, 10) - 1) * parseInt(limit, 10);
 
@@ -117,7 +68,7 @@ const getAllSubscribers = async (req, res) => {
       where,
       limit: parseInt(limit, 10),
       offset,
-      order: [[sortBy, sortOrder]],
+      order: [["createdAt", "DESC"]],
     });
 
     res.status(200).json({
@@ -131,7 +82,7 @@ const getAllSubscribers = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Error fetching newsletter subscribers:", error);
+    console.error("Get subscribers error:", error);
     res.status(500).json({
       success: false,
       message: "Error fetching subscribers",
@@ -140,45 +91,17 @@ const getAllSubscribers = async (req, res) => {
   }
 };
 
-// Get subscriber by ID (admin)
-const getSubscriberById = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const subscriber = await NewsletterSubscriber.findByPk(id);
-    if (!subscriber) {
-      return res.status(404).json({
-        success: false,
-        message: "Subscriber not found",
-      });
-    }
-    res.status(200).json({
-      success: true,
-      data: subscriber,
-    });
-  } catch (error) {
-    console.error("Error fetching subscriber:", error);
-    res.status(500).json({
-      success: false,
-      message: "Error fetching subscriber",
-      error: error.message,
-    });
-  }
-};
-
-// Update subscriber status (admin)
 const updateStatus = async (req, res) => {
   try {
-    const { id } = req.params;
     const { status } = req.body;
-
     if (!["subscribed", "unsubscribed"].includes(status)) {
       return res.status(400).json({
         success: false,
-        message: "Status must be 'subscribed' or 'unsubscribed'",
+        message: "Status must be subscribed or unsubscribed",
       });
     }
 
-    const subscriber = await NewsletterSubscriber.findByPk(id);
+    const subscriber = await NewsletterSubscriber.findByPk(req.params.id);
     if (!subscriber) {
       return res.status(404).json({
         success: false,
@@ -186,12 +109,7 @@ const updateStatus = async (req, res) => {
       });
     }
 
-    const previousStatus = subscriber.status;
     await subscriber.update({ status });
-
-    if (req.auditLogger) {
-      logStatusChange(req.auditLogger, "NewsletterSubscriber", id, previousStatus, status);
-    }
 
     res.status(200).json({
       success: true,
@@ -199,7 +117,7 @@ const updateStatus = async (req, res) => {
       data: subscriber,
     });
   } catch (error) {
-    console.error("Error updating subscriber status:", error);
+    console.error("Update subscriber status error:", error);
     res.status(500).json({
       success: false,
       message: "Error updating status",
@@ -208,27 +126,24 @@ const updateStatus = async (req, res) => {
   }
 };
 
-// Delete subscriber (admin)
 const deleteSubscriber = async (req, res) => {
   try {
-    const { id } = req.params;
-    const subscriber = await NewsletterSubscriber.findByPk(id);
+    const subscriber = await NewsletterSubscriber.findByPk(req.params.id);
     if (!subscriber) {
       return res.status(404).json({
         success: false,
         message: "Subscriber not found",
       });
     }
+
     await subscriber.destroy();
-    if (req.auditLogger) {
-      logDelete(req.auditLogger, "NewsletterSubscriber", id, { email: subscriber.email });
-    }
+
     res.status(200).json({
       success: true,
       message: "Subscriber removed",
     });
   } catch (error) {
-    console.error("Error deleting subscriber:", error);
+    console.error("Delete subscriber error:", error);
     res.status(500).json({
       success: false,
       message: "Error deleting subscriber",
@@ -240,7 +155,6 @@ const deleteSubscriber = async (req, res) => {
 module.exports = {
   subscribe,
   getAllSubscribers,
-  getSubscriberById,
   updateStatus,
   deleteSubscriber,
 };
